@@ -2,11 +2,15 @@ package com.bankingmanagement.banking_system.controller;
 import java.util.List;
 import com.bankingmanagement.banking_system.entity.Account;
 import com.bankingmanagement.banking_system.service.AccountService;
-import java.math.BigDecimal;
 import org.springframework.web.bind.annotation.*;
-import java.util.Map;
 import com.bankingmanagement.banking_system.entity.BankTransaction;
 import com.bankingmanagement.banking_system.service.BankTransactionService;
+import com.bankingmanagement.banking_system.dto.AccountRequestDTO;
+import com.bankingmanagement.banking_system.dto.AccountResponseDTO;
+import com.bankingmanagement.banking_system.dto.TransferRequestDTO;
+import com.bankingmanagement.banking_system.dto.AccountUpdateRequestDTO;
+import com.bankingmanagement.banking_system.dto.MoneyRequestDTO;
+import com.bankingmanagement.banking_system.dto.TransactionResponseDTO;
 
 @RestController
 @RequestMapping("/api/accounts")
@@ -24,26 +28,64 @@ public class AccountController {
     }
 
     @PostMapping
-    public Account createAccount(@RequestBody Account account) {
-        return accountService.createAccount(account);
+    public AccountResponseDTO createAccount(
+            @RequestBody AccountRequestDTO request) {
+
+        Account account = new Account();
+
+        account.setAccountHolder(request.getAccountHolder());
+        account.setBalance(request.getBalance());
+
+        Account savedAccount = accountService.createAccount(account);
+
+        return new AccountResponseDTO(
+                savedAccount.getId(),
+                savedAccount.getAccountHolder(),
+                savedAccount.getBalance()
+        );
     }
 
     @GetMapping
-    public List<Account> getAllAccounts() {
-        return accountService.getAllAccounts();
+    public List<AccountResponseDTO> getAllAccounts() {
+
+        List<Account> accounts = accountService.getAllAccounts();
+
+        return accounts.stream()
+                .map(account -> new AccountResponseDTO(
+                        account.getId(),
+                        account.getAccountHolder(),
+                        account.getBalance()
+                ))
+                .toList();
     }
 
     @GetMapping("/{id}")
-    public Account getAccountById(@PathVariable Long id) {
-        return accountService.getAccountById(id);
+    public AccountResponseDTO getAccountById(@PathVariable Long id) {
+
+        Account account = accountService.getAccountById(id);
+
+        return new AccountResponseDTO(
+                account.getId(),
+                account.getAccountHolder(),
+                account.getBalance()
+        );
     }
 
     @PutMapping("/{id}")
-    public Account updateAccount(
+    public AccountResponseDTO updateAccount(
             @PathVariable Long id,
-            @RequestBody Account account) {
+            @RequestBody AccountUpdateRequestDTO request) {
 
-        return accountService.updateAccount(id, account);
+        Account updatedAccount = new Account();
+        updatedAccount.setAccountHolder(request.getAccountHolder());
+
+        Account savedAccount = accountService.updateAccount(id, updatedAccount);
+
+        return new AccountResponseDTO(
+                savedAccount.getId(),
+                savedAccount.getAccountHolder(),
+                savedAccount.getBalance()
+        );
     }
     @DeleteMapping("/{id}")
     public String deleteAccount(@PathVariable Long id) {
@@ -54,48 +96,103 @@ public class AccountController {
     }
 
     @PostMapping("/{id}/deposit")
-    public Account depositMoney(
+    public AccountResponseDTO depositMoney(
             @PathVariable Long id,
-            @RequestBody Map<String, BigDecimal> request) {
+            @RequestBody MoneyRequestDTO request) {
 
-        BigDecimal amount = request.get("amount");
+        Account account = accountService.depositMoney(
+                id,
+                request.getAmount()
+        );
 
-        return accountService.depositMoney(id, amount);
+        return new AccountResponseDTO(
+                account.getId(),
+                account.getAccountHolder(),
+                account.getBalance()
+        );
     }
 
     @PostMapping("/{id}/withdraw")
-    public Account withdrawMoney(
+    public AccountResponseDTO withdrawMoney(
             @PathVariable Long id,
-            @RequestBody Map<String, BigDecimal> request) {
+            @RequestBody MoneyRequestDTO request) {
 
-        BigDecimal amount = request.get("amount");
+        Account account = accountService.withdrawMoney(
+                id,
+                request.getAmount()
+        );
 
-        return accountService.withdrawMoney(id, amount);
+        return new AccountResponseDTO(
+                account.getId(),
+                account.getAccountHolder(),
+                account.getBalance()
+        );
     }
 
     @PostMapping("/transfer")
-    public String transferMoney(@RequestBody Map<String, Object> request) {
+    public String transferMoney(@RequestBody TransferRequestDTO request) {
 
-        Long senderId = Long.valueOf(request.get("senderId").toString());
-        Long receiverId = Long.valueOf(request.get("receiverId").toString());
-        BigDecimal amount = new BigDecimal(request.get("amount").toString());
+        accountService.transferMoney(
+                request.getSenderId(),
+                request.getReceiverId(),
+                request.getAmount()
+        );
 
-        accountService.transferMoney(senderId, receiverId, amount);
-
-        return "Money transferred successfully";
+        return "Transfer successful";
     }
     @GetMapping("/{id}/transactions/sent")
-    public List<BankTransaction> getSentTransactions(@PathVariable Long id) {
-        return transactionService.getSentTransactions(id);
+    public List<TransactionResponseDTO> getSentTransactions(
+            @PathVariable Long id) {
+
+        return transactionService.getSentTransactions(id)
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
     }
 
     @GetMapping("/{id}/transactions/received")
-    public List<BankTransaction> getReceivedTransactions(@PathVariable Long id) {
-        return transactionService.getReceivedTransactions(id);
+    public List<TransactionResponseDTO> getReceivedTransactions(
+            @PathVariable Long id) {
+
+        return transactionService.getReceivedTransactions(id)
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
     }
 
     @GetMapping("/{id}/transactions")
-    public List<BankTransaction> getAllTransactions(@PathVariable Long id) {
-        return transactionService.getAllTransactions(id);
+    public List<TransactionResponseDTO> getAllTransactions(
+            @PathVariable Long id) {
+
+        return transactionService.getAllTransactions(id)
+                .stream()
+                .map(this::convertToDTO)
+                .toList();
+    }
+    private TransactionResponseDTO convertToDTO(BankTransaction transaction) {
+
+        return new TransactionResponseDTO(
+                transaction.getId(),
+                transaction.getType(),
+                transaction.getAmount(),
+
+                transaction.getSourceAccount() != null
+                        ? transaction.getSourceAccount().getId()
+                        : null,
+
+                transaction.getSourceAccount() != null
+                        ? transaction.getSourceAccount().getAccountHolder()
+                        : null,
+
+                transaction.getDestinationAccount() != null
+                        ? transaction.getDestinationAccount().getId()
+                        : null,
+
+                transaction.getDestinationAccount() != null
+                        ? transaction.getDestinationAccount().getAccountHolder()
+                        : null,
+
+                transaction.getCreatedAt()
+        );
     }
 }

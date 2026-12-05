@@ -35,10 +35,12 @@ public class AccountService {
     public Account updateAccount(Long id, Account updatedAccount) {
 
         Account existingAccount = accountRepository.findById(id)
-                .orElseThrow(() -> new AccountNotFoundException("Account not found with ID: " + id));
+                .orElseThrow(() ->
+                        new AccountNotFoundException(
+                                "Account not found with ID: " + id
+                        ));
 
         existingAccount.setAccountHolder(updatedAccount.getAccountHolder());
-        existingAccount.setBalance(updatedAccount.getBalance());
 
         return accountRepository.save(existingAccount);
     }
